@@ -1,6 +1,6 @@
 # Overview
 
-TIGON DMS Bridge is a comprehensive, single-file WordPress plugin designed to integrate vehicle inventory management with WooCommerce stores through the DMS Bridge API. The plugin enables automotive dealerships and vehicle rental companies to automatically sync their vehicle inventory from external DMS (Dealer Management System) sources into their WordPress/WooCommerce website. It provides real-time inventory updates, location-aware management for multi-location businesses, comprehensive vehicle data import capabilities with background processing, and dynamic add-on forms management - all contained within a single, lightweight plugin file for maximum portability and ease of installation.
+TIGON DMS Bridge is a comprehensive, single-file WordPress plugin designed to integrate vehicle inventory management with WooCommerce stores through the DMS Bridge API. The plugin enables automotive dealerships and vehicle rental companies to automatically sync their vehicle inventory from external DMS (Dealer Management System) sources into their WordPress/WooCommerce website. It provides real-time inventory updates, location-aware management for multi-location businesses, comprehensive vehicle data import capabilities with background processing, dynamic add-on forms management, testimonials management system with customer reviews and ratings, advanced category mapping with hierarchical support and auto-creation, and enhanced attributes handling with global taxonomy integration - all contained within a single, lightweight plugin file for maximum portability and ease of installation.
 
 # User Preferences
 
@@ -22,7 +22,16 @@ A dedicated API integration layer handles communication with the DMS Bridge API,
 The system implements location-based inventory management, allowing multi-location dealerships to manage inventory across different physical locations. This suggests a hierarchical data structure that maps vehicles to specific dealership locations.
 
 ## WooCommerce Integration
-Direct integration with WooCommerce product management, automatically creating and updating product entries based on vehicle data. The plugin handles product add-ons and vehicle specifications as dynamic WooCommerce product attributes.
+Direct integration with WooCommerce product management, automatically creating and updating product entries based on vehicle data. The plugin handles product add-ons, vehicle specifications as dynamic WooCommerce product attributes, customer testimonials with rating systems, and advanced category mapping with hierarchical structures.
+
+## Testimonials Management System
+Comprehensive customer review and testimonial management with custom post type registration, star rating system, verified purchase indicators, AJAX-powered load more functionality, shortcode support for flexible display, and automatic import from DMS Bridge API sources.
+
+## Advanced Category Mapping
+Enhanced category management with hierarchical support, automatic parent-child relationship creation, API-to-WooCommerce category mapping interface, auto-creation of missing categories, and support for complex category structures like "Vehicles > Golf Carts > Electric".
+
+## Enhanced Attributes Handling
+Advanced product attributes management with global taxonomy integration, automatic attribute creation, proper WooCommerce attribute formatting (pa_attribute_name), support for multiple attribute values, and seamless integration with existing WooCommerce attribute systems.
 
 ## Error Handling and Logging
 Comprehensive error handling with detailed logging capabilities ensures system reliability and provides debugging information for import operations and API communications.

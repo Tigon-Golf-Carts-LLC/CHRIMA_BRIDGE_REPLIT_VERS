@@ -518,6 +518,9 @@ class TIGON_Vehicle_Importer {
         // Handle add-ons
         $this->update_product_addons($product->get_id(), $vehicle_data);
         
+        // Import testimonials for this vehicle
+        $this->import_vehicle_testimonials($vehicle_data['id']);
+        
         return [
             'product_id' => $product->get_id(),
             'action' => $action,
@@ -559,9 +562,9 @@ class TIGON_Vehicle_Importer {
         // Product status
         $product->set_status($vehicle_data['status'] === 'active' ? 'publish' : 'draft');
         
-        // Categories
+        // Enhanced Categories with mapping
         if (!empty($vehicle_data['categories'])) {
-            $category_ids = $this->get_or_create_categories($vehicle_data['categories']);
+            $category_ids = $this->get_or_create_categories_with_mapping($vehicle_data['categories']);
             $product->set_category_ids($category_ids);
         }
         
@@ -585,18 +588,33 @@ class TIGON_Vehicle_Importer {
     }
     
     /**
-     * Get or create product categories
+     * Get or create product categories with enhanced mapping
      */
-    private function get_or_create_categories($categories) {
+    private function get_or_create_categories_with_mapping($categories) {
         $category_ids = [];
         
+        // Get category mapping manager instance
+        global $tigon_dms_bridge;
+        $category_mapper = $tigon_dms_bridge->get_category_mapping_manager();
+        
         foreach ($categories as $category_name) {
+            // Try to apply mapping first
+            if ($category_mapper) {
+                $mapped_category_id = $category_mapper->auto_create_mapping($category_name);
+                if ($mapped_category_id) {
+                    $category_ids[] = $mapped_category_id;
+                    continue;
+                }
+            }
+            
+            // Fallback to original logic
             $term = get_term_by('name', $category_name, 'product_cat');
             
             if (!$term) {
-                $result = wp_insert_term($category_name, 'product_cat');
-                if (!is_wp_error($result)) {
-                    $category_ids[] = $result['term_id'];
+                // Create hierarchical category structure
+                $category_id = $this->create_hierarchical_category($category_name);
+                if ($category_id) {
+                    $category_ids[] = $category_id;
                 }
             } else {
                 $category_ids[] = $term->term_id;
@@ -604,6 +622,50 @@ class TIGON_Vehicle_Importer {
         }
         
         return $category_ids;
+    }
+    
+    /**
+     * Create hierarchical category structure
+     */
+    private function create_hierarchical_category($category_name, $parent_id = 0) {
+        // Check for hierarchy indicators (e.g., "Vehicles > Golf Carts > Electric")
+        if (strpos($category_name, ' > ') !== false) {
+            $hierarchy = explode(' > ', $category_name);
+            $parent_id = 0;
+            
+            foreach ($hierarchy as $level_name) {
+                $level_name = trim($level_name);
+                $term = get_term_by('name', $level_name, 'product_cat');
+                
+                if (!$term) {
+                    $result = wp_insert_term($level_name, 'product_cat', array(
+                        'parent' => $parent_id
+                    ));
+                    
+                    if (!is_wp_error($result)) {
+                        $parent_id = $result['term_id'];
+                    }
+                } else {
+                    $parent_id = $term->term_id;
+                }
+            }
+            
+            return $parent_id;
+        } else {
+            // Simple category creation
+            $result = wp_insert_term($category_name, 'product_cat', array(
+                'parent' => $parent_id
+            ));
+            
+            return !is_wp_error($result) ? $result['term_id'] : null;
+        }
+    }
+    
+    /**
+     * Get or create product categories (legacy method)
+     */
+    private function get_or_create_categories($categories) {
+        return $this->get_or_create_categories_with_mapping($categories);
     }
     
     /**
@@ -683,22 +745,116 @@ class TIGON_Vehicle_Importer {
     }
     
     /**
-     * Update product attributes
+     * Update product attributes with enhanced mapping
      */
     private function update_product_attributes($product, $attributes) {
         $product_attributes = [];
         
+        // Enhanced attribute mapping with proper taxonomy handling
         foreach ($attributes as $name => $value) {
             $attribute = new WC_Product_Attribute();
-            $attribute->set_name($name);
-            $attribute->set_options(array($value));
+            
+            // Clean and format attribute name
+            $clean_name = $this->format_attribute_name($name);
+            $attribute->set_name($clean_name);
+            
+            // Handle multiple values if provided as array
+            if (is_array($value)) {
+                $attribute->set_options($value);
+            } else {
+                $attribute->set_options(array($value));
+            }
+            
             $attribute->set_visible(true);
             $attribute->set_variation(false);
+            
+            // Create global attribute if it doesn't exist
+            $this->ensure_global_attribute($clean_name);
             
             $product_attributes[] = $attribute;
         }
         
+        // Add standard vehicle attributes
+        $this->add_standard_vehicle_attributes($product_attributes, $product);
+        
         $product->set_attributes($product_attributes);
+    }
+    
+    /**
+     * Format attribute name for consistency
+     */
+    private function format_attribute_name($name) {
+        // Convert to proper format (pa_attribute_name for global attributes)
+        $clean_name = sanitize_title($name);
+        return 'pa_' . $clean_name;
+    }
+    
+    /**
+     * Ensure global attribute exists
+     */
+    private function ensure_global_attribute($attribute_name) {
+        global $wpdb;
+        
+        $attribute_label = str_replace('pa_', '', $attribute_name);
+        $attribute_label = ucwords(str_replace('_', ' ', $attribute_label));
+        
+        // Check if attribute exists
+        $attribute_id = $wpdb->get_var($wpdb->prepare(
+            "SELECT attribute_id FROM {$wpdb->prefix}woocommerce_attribute_taxonomies WHERE attribute_name = %s",
+            str_replace('pa_', '', $attribute_name)
+        ));
+        
+        if (!$attribute_id) {
+            // Create new global attribute
+            $wpdb->insert(
+                $wpdb->prefix . 'woocommerce_attribute_taxonomies',
+                array(
+                    'attribute_name' => str_replace('pa_', '', $attribute_name),
+                    'attribute_label' => $attribute_label,
+                    'attribute_type' => 'select',
+                    'attribute_orderby' => 'menu_order',
+                    'attribute_public' => 1,
+                )
+            );
+            
+            // Clear transients
+            delete_transient('wc_attribute_taxonomies');
+        }
+    }
+    
+    /**
+     * Add standard vehicle attributes
+     */
+    private function add_standard_vehicle_attributes($product_attributes, $product) {
+        $vehicle_id = $product->get_meta('_tigon_vehicle_id');
+        $manufacturer = $product->get_meta('_tigon_manufacturer');
+        $model = $product->get_meta('_tigon_model');
+        $year = $product->get_meta('_tigon_year');
+        $color = $product->get_meta('_tigon_color');
+        
+        // Standard attributes mapping
+        $standard_attributes = [
+            'pa_manufacturer' => $manufacturer,
+            'pa_model' => $model,
+            'pa_year' => $year,
+            'pa_color' => $color,
+            'pa_vehicle_id' => $vehicle_id
+        ];
+        
+        foreach ($standard_attributes as $attr_name => $attr_value) {
+            if (!empty($attr_value)) {
+                $attribute = new WC_Product_Attribute();
+                $attribute->set_name($attr_name);
+                $attribute->set_options(array($attr_value));
+                $attribute->set_visible(true);
+                $attribute->set_variation(false);
+                
+                $this->ensure_global_attribute($attr_name);
+                $product_attributes[] = $attribute;
+            }
+        }
+        
+        return $product_attributes;
     }
     
     /**
@@ -713,6 +869,22 @@ class TIGON_Vehicle_Importer {
             }
         } catch (Exception $e) {
             $this->log_error("Failed to update add-ons for vehicle {$vehicle_data['id']}: " . $e->getMessage());
+        }
+    }
+    
+    /**
+     * Import testimonials for a specific vehicle
+     */
+    private function import_vehicle_testimonials($vehicle_id) {
+        try {
+            global $tigon_dms_bridge;
+            $testimonials_manager = $tigon_dms_bridge->get_testimonials_manager();
+            
+            if ($testimonials_manager) {
+                $testimonials_manager->import_vehicle_testimonials($vehicle_id);
+            }
+        } catch (Exception $e) {
+            $this->log_error("Failed to import testimonials for vehicle {$vehicle_id}: " . $e->getMessage());
         }
     }
     
@@ -740,6 +912,726 @@ class TIGON_Vehicle_Importer {
      */
     private function log_error($message) {
         error_log('TIGON DMS Bridge: ' . $message);
+    }
+}
+
+/**
+ * Testimonials Manager Class
+ */
+class TIGON_Testimonials_Manager {
+    
+    private $api_client;
+    
+    public function __construct($api_client) {
+        $this->api_client = $api_client;
+        $this->init_hooks();
+    }
+    
+    /**
+     * Initialize hooks
+     */
+    private function init_hooks() {
+        add_action('init', array($this, 'register_testimonial_post_type'));
+        add_action('woocommerce_single_product_summary', array($this, 'display_product_testimonials'), 25);
+        add_action('wp_ajax_tigon_load_testimonials', array($this, 'ajax_load_testimonials'));
+        add_action('wp_ajax_nopriv_tigon_load_testimonials', array($this, 'ajax_load_testimonials'));
+        add_shortcode('tigon_testimonials', array($this, 'testimonials_shortcode'));
+    }
+    
+    /**
+     * Register testimonial custom post type
+     */
+    public function register_testimonial_post_type() {
+        $labels = array(
+            'name' => __('Vehicle Testimonials', 'tigon-dms-bridge'),
+            'singular_name' => __('Testimonial', 'tigon-dms-bridge'),
+            'menu_name' => __('Testimonials', 'tigon-dms-bridge'),
+            'add_new' => __('Add New', 'tigon-dms-bridge'),
+            'add_new_item' => __('Add New Testimonial', 'tigon-dms-bridge'),
+            'edit_item' => __('Edit Testimonial', 'tigon-dms-bridge'),
+            'new_item' => __('New Testimonial', 'tigon-dms-bridge'),
+            'view_item' => __('View Testimonial', 'tigon-dms-bridge'),
+            'search_items' => __('Search Testimonials', 'tigon-dms-bridge'),
+            'not_found' => __('No testimonials found', 'tigon-dms-bridge'),
+            'not_found_in_trash' => __('No testimonials found in trash', 'tigon-dms-bridge'),
+        );
+        
+        $args = array(
+            'labels' => $labels,
+            'public' => true,
+            'publicly_queryable' => true,
+            'show_ui' => true,
+            'show_in_menu' => 'tigon-dms-bridge',
+            'show_in_admin_bar' => true,
+            'show_in_nav_menus' => true,
+            'can_export' => true,
+            'has_archive' => true,
+            'exclude_from_search' => false,
+            'capability_type' => 'post',
+            'supports' => array('title', 'editor', 'author', 'thumbnail', 'excerpt', 'custom-fields'),
+            'menu_icon' => 'dashicons-format-quote',
+            'rewrite' => array('slug' => 'vehicle-testimonials')
+        );
+        
+        register_post_type('tigon_testimonial', $args);
+        
+        // Register testimonial meta fields
+        $this->register_testimonial_meta_fields();
+    }
+    
+    /**
+     * Register testimonial meta fields
+     */
+    private function register_testimonial_meta_fields() {
+        register_meta('post', '_tigon_customer_name', array(
+            'type' => 'string',
+            'description' => 'Customer name for testimonial',
+            'single' => true,
+            'show_in_rest' => true,
+        ));
+        
+        register_meta('post', '_tigon_customer_location', array(
+            'type' => 'string',
+            'description' => 'Customer location',
+            'single' => true,
+            'show_in_rest' => true,
+        ));
+        
+        register_meta('post', '_tigon_vehicle_id', array(
+            'type' => 'string',
+            'description' => 'Associated vehicle ID',
+            'single' => true,
+            'show_in_rest' => true,
+        ));
+        
+        register_meta('post', '_tigon_rating', array(
+            'type' => 'integer',
+            'description' => 'Testimonial rating (1-5)',
+            'single' => true,
+            'show_in_rest' => true,
+        ));
+        
+        register_meta('post', '_tigon_verified_purchase', array(
+            'type' => 'boolean',
+            'description' => 'Whether this is a verified purchase',
+            'single' => true,
+            'show_in_rest' => true,
+        ));
+    }
+    
+    /**
+     * Display product testimonials
+     */
+    public function display_product_testimonials() {
+        global $product;
+        
+        if (!$product) {
+            return;
+        }
+        
+        $vehicle_id = $product->get_meta('_tigon_vehicle_id');
+        if (!$vehicle_id) {
+            return;
+        }
+        
+        $testimonials = $this->get_vehicle_testimonials($vehicle_id);
+        
+        if (!empty($testimonials)) {
+            $this->render_testimonials_section($testimonials, $vehicle_id);
+        }
+    }
+    
+    /**
+     * Get testimonials for a vehicle
+     */
+    private function get_vehicle_testimonials($vehicle_id, $limit = 3) {
+        $args = array(
+            'post_type' => 'tigon_testimonial',
+            'post_status' => 'publish',
+            'posts_per_page' => $limit,
+            'meta_query' => array(
+                array(
+                    'key' => '_tigon_vehicle_id',
+                    'value' => $vehicle_id,
+                    'compare' => '='
+                )
+            ),
+            'orderby' => 'date',
+            'order' => 'DESC'
+        );
+        
+        return get_posts($args);
+    }
+    
+    /**
+     * Render testimonials section
+     */
+    private function render_testimonials_section($testimonials, $vehicle_id) {
+        echo '<div class="tigon-testimonials-section">';
+        echo '<h3>' . __('Customer Reviews', 'tigon-dms-bridge') . '</h3>';
+        
+        foreach ($testimonials as $testimonial) {
+            $this->render_single_testimonial($testimonial);
+        }
+        
+        // Load more button if there are more testimonials
+        $total_testimonials = $this->count_vehicle_testimonials($vehicle_id);
+        if ($total_testimonials > count($testimonials)) {
+            echo '<button type="button" class="button tigon-load-more-testimonials" data-vehicle-id="' . esc_attr($vehicle_id) . '" data-offset="' . count($testimonials) . '">';
+            echo __('Load More Reviews', 'tigon-dms-bridge');
+            echo '</button>';
+        }
+        
+        echo '</div>';
+        
+        $this->render_testimonials_scripts();
+    }
+    
+    /**
+     * Render single testimonial
+     */
+    private function render_single_testimonial($testimonial) {
+        $customer_name = get_post_meta($testimonial->ID, '_tigon_customer_name', true);
+        $customer_location = get_post_meta($testimonial->ID, '_tigon_customer_location', true);
+        $rating = get_post_meta($testimonial->ID, '_tigon_rating', true);
+        $verified = get_post_meta($testimonial->ID, '_tigon_verified_purchase', true);
+        
+        echo '<div class="tigon-testimonial" data-testimonial-id="' . $testimonial->ID . '">';
+        
+        // Rating stars
+        if ($rating) {
+            echo '<div class="tigon-rating">';
+            for ($i = 1; $i <= 5; $i++) {
+                $class = $i <= $rating ? 'star filled' : 'star';
+                echo '<span class="' . $class . '">★</span>';
+            }
+            echo '</div>';
+        }
+        
+        // Testimonial content
+        echo '<div class="tigon-testimonial-content">';
+        echo '<p>' . esc_html($testimonial->post_content) . '</p>';
+        echo '</div>';
+        
+        // Customer info
+        echo '<div class="tigon-testimonial-meta">';
+        echo '<strong>' . esc_html($customer_name) . '</strong>';
+        if ($customer_location) {
+            echo '<span class="location">, ' . esc_html($customer_location) . '</span>';
+        }
+        if ($verified) {
+            echo '<span class="verified-purchase">' . __('Verified Purchase', 'tigon-dms-bridge') . '</span>';
+        }
+        echo '<span class="date">' . get_the_date('', $testimonial) . '</span>';
+        echo '</div>';
+        
+        echo '</div>';
+    }
+    
+    /**
+     * Count total testimonials for vehicle
+     */
+    private function count_vehicle_testimonials($vehicle_id) {
+        $args = array(
+            'post_type' => 'tigon_testimonial',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'meta_query' => array(
+                array(
+                    'key' => '_tigon_vehicle_id',
+                    'value' => $vehicle_id,
+                    'compare' => '='
+                )
+            ),
+            'fields' => 'ids'
+        );
+        
+        $testimonials = get_posts($args);
+        return count($testimonials);
+    }
+    
+    /**
+     * AJAX load more testimonials
+     */
+    public function ajax_load_testimonials() {
+        $vehicle_id = sanitize_text_field($_POST['vehicle_id'] ?? '');
+        $offset = intval($_POST['offset'] ?? 0);
+        
+        if (empty($vehicle_id)) {
+            wp_send_json_error('Invalid vehicle ID');
+        }
+        
+        $args = array(
+            'post_type' => 'tigon_testimonial',
+            'post_status' => 'publish',
+            'posts_per_page' => 3,
+            'offset' => $offset,
+            'meta_query' => array(
+                array(
+                    'key' => '_tigon_vehicle_id',
+                    'value' => $vehicle_id,
+                    'compare' => '='
+                )
+            ),
+            'orderby' => 'date',
+            'order' => 'DESC'
+        );
+        
+        $testimonials = get_posts($args);
+        
+        if (empty($testimonials)) {
+            wp_send_json_error('No more testimonials');
+        }
+        
+        ob_start();
+        foreach ($testimonials as $testimonial) {
+            $this->render_single_testimonial($testimonial);
+        }
+        $html = ob_get_clean();
+        
+        wp_send_json_success(array(
+            'html' => $html,
+            'has_more' => $this->count_vehicle_testimonials($vehicle_id) > ($offset + count($testimonials))
+        ));
+    }
+    
+    /**
+     * Testimonials shortcode
+     */
+    public function testimonials_shortcode($atts) {
+        $atts = shortcode_atts(array(
+            'vehicle_id' => '',
+            'limit' => 5,
+            'show_rating' => 'true',
+            'layout' => 'list'
+        ), $atts);
+        
+        if (empty($atts['vehicle_id'])) {
+            return '<p>' . __('Vehicle ID required for testimonials display.', 'tigon-dms-bridge') . '</p>';
+        }
+        
+        $testimonials = $this->get_vehicle_testimonials($atts['vehicle_id'], intval($atts['limit']));
+        
+        if (empty($testimonials)) {
+            return '<p>' . __('No reviews available for this vehicle.', 'tigon-dms-bridge') . '</p>';
+        }
+        
+        ob_start();
+        echo '<div class="tigon-testimonials-shortcode layout-' . esc_attr($atts['layout']) . '">';
+        foreach ($testimonials as $testimonial) {
+            $this->render_single_testimonial($testimonial);
+        }
+        echo '</div>';
+        
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render testimonials JavaScript
+     */
+    private function render_testimonials_scripts() {
+        ?>
+        <script type="text/javascript">
+        jQuery(document).ready(function($) {
+            $('.tigon-load-more-testimonials').on('click', function() {
+                var button = $(this);
+                var vehicleId = button.data('vehicle-id');
+                var offset = button.data('offset');
+                
+                button.prop('disabled', true).text('<?php echo esc_js(__('Loading...', 'tigon-dms-bridge')); ?>');
+                
+                $.post(ajaxurl, {
+                    action: 'tigon_load_testimonials',
+                    vehicle_id: vehicleId,
+                    offset: offset
+                }, function(response) {
+                    if (response.success) {
+                        button.before(response.data.html);
+                        
+                        if (response.data.has_more) {
+                            button.data('offset', offset + 3);
+                            button.prop('disabled', false).text('<?php echo esc_js(__('Load More Reviews', 'tigon-dms-bridge')); ?>');
+                        } else {
+                            button.remove();
+                        }
+                    } else {
+                        button.remove();
+                    }
+                }).fail(function() {
+                    button.prop('disabled', false).text('<?php echo esc_js(__('Load More Reviews', 'tigon-dms-bridge')); ?>');
+                });
+            });
+        });
+        </script>
+        
+        <style>
+        .tigon-testimonials-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        
+        .tigon-testimonial {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .tigon-rating {
+            margin-bottom: 10px;
+        }
+        
+        .tigon-rating .star {
+            color: #ddd;
+            font-size: 18px;
+        }
+        
+        .tigon-rating .star.filled {
+            color: #ffc107;
+        }
+        
+        .tigon-testimonial-content {
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+        
+        .tigon-testimonial-meta {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .tigon-testimonial-meta .verified-purchase {
+            background: #28a745;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .tigon-testimonial-meta .date {
+            float: right;
+        }
+        
+        .tigon-load-more-testimonials {
+            width: 100%;
+            margin-top: 15px;
+        }
+        </style>
+        <?php
+    }
+    
+    /**
+     * Import testimonials from API
+     */
+    public function import_vehicle_testimonials($vehicle_id) {
+        try {
+            $response = $this->api_client->make_request("vehicles/{$vehicle_id}/testimonials");
+            $testimonials = $response['data'] ?? [];
+            
+            foreach ($testimonials as $testimonial_data) {
+                $this->create_testimonial_post($testimonial_data, $vehicle_id);
+            }
+            
+            return count($testimonials);
+        } catch (Exception $e) {
+            error_log('Failed to import testimonials for vehicle ' . $vehicle_id . ': ' . $e->getMessage());
+            return 0;
+        }
+    }
+    
+    /**
+     * Create testimonial post from API data
+     */
+    private function create_testimonial_post($testimonial_data, $vehicle_id) {
+        // Check if testimonial already exists
+        $existing = get_posts(array(
+            'post_type' => 'tigon_testimonial',
+            'meta_query' => array(
+                array(
+                    'key' => '_tigon_vehicle_id',
+                    'value' => $vehicle_id,
+                    'compare' => '='
+                ),
+                array(
+                    'key' => '_tigon_customer_name',
+                    'value' => $testimonial_data['customer_name'] ?? '',
+                    'compare' => '='
+                )
+            ),
+            'posts_per_page' => 1
+        ));
+        
+        if (!empty($existing)) {
+            return; // Testimonial already exists
+        }
+        
+        $post_data = array(
+            'post_title' => 'Review by ' . ($testimonial_data['customer_name'] ?? 'Anonymous'),
+            'post_content' => $testimonial_data['content'] ?? '',
+            'post_status' => 'publish',
+            'post_type' => 'tigon_testimonial',
+            'post_author' => 1
+        );
+        
+        $post_id = wp_insert_post($post_data);
+        
+        if ($post_id && !is_wp_error($post_id)) {
+            // Add meta data
+            update_post_meta($post_id, '_tigon_vehicle_id', $vehicle_id);
+            update_post_meta($post_id, '_tigon_customer_name', $testimonial_data['customer_name'] ?? '');
+            update_post_meta($post_id, '_tigon_customer_location', $testimonial_data['customer_location'] ?? '');
+            update_post_meta($post_id, '_tigon_rating', intval($testimonial_data['rating'] ?? 5));
+            update_post_meta($post_id, '_tigon_verified_purchase', $testimonial_data['verified'] ?? false);
+        }
+    }
+}
+
+/**
+ * Category Mapping Manager Class
+ */
+class TIGON_Category_Mapping_Manager {
+    
+    private $api_client;
+    private $mapping_option = 'tigon_category_mappings';
+    
+    public function __construct($api_client) {
+        $this->api_client = $api_client;
+        $this->init_hooks();
+    }
+    
+    /**
+     * Initialize hooks
+     */
+    private function init_hooks() {
+        add_action('admin_menu', array($this, 'add_category_mapping_page'));
+        add_action('admin_init', array($this, 'handle_mapping_save'));
+    }
+    
+    /**
+     * Add category mapping admin page
+     */
+    public function add_category_mapping_page() {
+        add_submenu_page(
+            'tigon-dms-bridge',
+            __('Category Mapping', 'tigon-dms-bridge'),
+            __('Category Mapping', 'tigon-dms-bridge'),
+            'manage_options',
+            'tigon-category-mapping',
+            array($this, 'render_mapping_page')
+        );
+    }
+    
+    /**
+     * Handle mapping save
+     */
+    public function handle_mapping_save() {
+        if (!isset($_POST['tigon_category_mapping_nonce']) || !wp_verify_nonce($_POST['tigon_category_mapping_nonce'], 'tigon_category_mapping')) {
+            return;
+        }
+        
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        
+        $mappings = $_POST['category_mappings'] ?? array();
+        $cleaned_mappings = array();
+        
+        foreach ($mappings as $api_category => $wc_category) {
+            if (!empty($api_category) && !empty($wc_category)) {
+                $cleaned_mappings[sanitize_text_field($api_category)] = intval($wc_category);
+            }
+        }
+        
+        update_option($this->mapping_option, $cleaned_mappings);
+        
+        add_action('admin_notices', function() {
+            echo '<div class="notice notice-success"><p>' . __('Category mappings saved successfully.', 'tigon-dms-bridge') . '</p></div>';
+        });
+    }
+    
+    /**
+     * Render mapping page
+     */
+    public function render_mapping_page() {
+        $mappings = get_option($this->mapping_option, array());
+        $api_categories = $this->get_api_categories();
+        $wc_categories = $this->get_wc_categories();
+        
+        ?>
+        <div class="wrap">
+            <h1><?php _e('Category Mapping', 'tigon-dms-bridge'); ?></h1>
+            <p><?php _e('Map API categories to WooCommerce product categories.', 'tigon-dms-bridge'); ?></p>
+            
+            <form method="post" action="">
+                <?php wp_nonce_field('tigon_category_mapping', 'tigon_category_mapping_nonce'); ?>
+                
+                <table class="wp-list-table widefat fixed striped">
+                    <thead>
+                        <tr>
+                            <th><?php _e('API Category', 'tigon-dms-bridge'); ?></th>
+                            <th><?php _e('WooCommerce Category', 'tigon-dms-bridge'); ?></th>
+                            <th><?php _e('Actions', 'tigon-dms-bridge'); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody id="category-mappings">
+                        <?php if (!empty($mappings)): ?>
+                            <?php foreach ($mappings as $api_cat => $wc_cat): ?>
+                                <tr>
+                                    <td>
+                                        <select name="category_mappings[<?php echo esc_attr($api_cat); ?>]" class="api-category">
+                                            <option value=""><?php _e('Select API Category', 'tigon-dms-bridge'); ?></option>
+                                            <?php foreach ($api_categories as $category): ?>
+                                                <option value="<?php echo esc_attr($category); ?>" <?php selected($api_cat, $category); ?>>
+                                                    <?php echo esc_html($category); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select name="category_mappings[<?php echo esc_attr($api_cat); ?>]" class="wc-category">
+                                            <option value=""><?php _e('Select WooCommerce Category', 'tigon-dms-bridge'); ?></option>
+                                            <?php foreach ($wc_categories as $id => $name): ?>
+                                                <option value="<?php echo esc_attr($id); ?>" <?php selected($wc_cat, $id); ?>>
+                                                    <?php echo esc_html($name); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="button remove-mapping"><?php _e('Remove', 'tigon-dms-bridge'); ?></button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <tr>
+                                <td colspan="3"><?php _e('No category mappings configured.', 'tigon-dms-bridge'); ?></td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+                
+                <p>
+                    <button type="button" class="button" id="add-mapping"><?php _e('Add Mapping', 'tigon-dms-bridge'); ?></button>
+                    <button type="submit" class="button button-primary"><?php _e('Save Mappings', 'tigon-dms-bridge'); ?></button>
+                </p>
+            </form>
+        </div>
+        
+        <script type="text/javascript">
+        jQuery(document).ready(function($) {
+            var apiCategories = <?php echo json_encode($api_categories); ?>;
+            var wcCategories = <?php echo json_encode($wc_categories); ?>;
+            
+            $('#add-mapping').on('click', function() {
+                var newRow = '<tr>';
+                newRow += '<td><select name="category_mappings[]" class="api-category">';
+                newRow += '<option value=""><?php echo esc_js(__('Select API Category', 'tigon-dms-bridge')); ?></option>';
+                $.each(apiCategories, function(index, category) {
+                    newRow += '<option value="' + category + '">' + category + '</option>';
+                });
+                newRow += '</select></td>';
+                
+                newRow += '<td><select name="category_mappings[]" class="wc-category">';
+                newRow += '<option value=""><?php echo esc_js(__('Select WooCommerce Category', 'tigon-dms-bridge')); ?></option>';
+                $.each(wcCategories, function(id, name) {
+                    newRow += '<option value="' + id + '">' + name + '</option>';
+                });
+                newRow += '</select></td>';
+                
+                newRow += '<td><button type="button" class="button remove-mapping"><?php echo esc_js(__('Remove', 'tigon-dms-bridge')); ?></button></td>';
+                newRow += '</tr>';
+                
+                $('#category-mappings').append(newRow);
+            });
+            
+            $(document).on('click', '.remove-mapping', function() {
+                $(this).closest('tr').remove();
+            });
+        });
+        </script>
+        <?php
+    }
+    
+    /**
+     * Get API categories
+     */
+    private function get_api_categories() {
+        try {
+            $response = $this->api_client->make_request('categories');
+            return $response['data'] ?? [];
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+    
+    /**
+     * Get WooCommerce categories
+     */
+    private function get_wc_categories() {
+        $categories = get_terms(array(
+            'taxonomy' => 'product_cat',
+            'hide_empty' => false,
+        ));
+        
+        $category_options = array();
+        foreach ($categories as $category) {
+            $category_options[$category->term_id] = $category->name;
+        }
+        
+        return $category_options;
+    }
+    
+    /**
+     * Apply category mapping
+     */
+    public function apply_category_mapping($api_categories) {
+        $mappings = get_option($this->mapping_option, array());
+        $mapped_categories = array();
+        
+        foreach ($api_categories as $api_category) {
+            if (isset($mappings[$api_category])) {
+                $mapped_categories[] = $mappings[$api_category];
+            }
+        }
+        
+        return $mapped_categories;
+    }
+    
+    /**
+     * Auto-create category mapping
+     */
+    public function auto_create_mapping($api_category) {
+        $mappings = get_option($this->mapping_option, array());
+        
+        if (!isset($mappings[$api_category])) {
+            // Try to find existing WooCommerce category with same name
+            $term = get_term_by('name', $api_category, 'product_cat');
+            
+            if (!$term) {
+                // Create new category
+                $result = wp_insert_term($api_category, 'product_cat');
+                if (!is_wp_error($result)) {
+                    $term_id = $result['term_id'];
+                } else {
+                    return null;
+                }
+            } else {
+                $term_id = $term->term_id;
+            }
+            
+            // Save mapping
+            $mappings[$api_category] = $term_id;
+            update_option($this->mapping_option, $mappings);
+            
+            return $term_id;
+        }
+        
+        return $mappings[$api_category];
     }
 }
 
@@ -2087,6 +2979,8 @@ class TIGON_DMS_Bridge {
     private $vehicle_importer;
     private $location_manager;
     private $addon_forms_manager;
+    private $testimonials_manager;
+    private $category_mapping_manager;
     private $background_processor;
     private $admin_interface;
     
@@ -2101,6 +2995,8 @@ class TIGON_DMS_Bridge {
         // Initialize components
         $this->api_client = new TIGON_DMS_Bridge_API();
         $this->location_manager = new TIGON_Location_Manager($this->api_client);
+        $this->testimonials_manager = new TIGON_Testimonials_Manager($this->api_client);
+        $this->category_mapping_manager = new TIGON_Category_Mapping_Manager($this->api_client);
         $this->vehicle_importer = new TIGON_Vehicle_Importer($this->api_client, $this->location_manager);
         $this->addon_forms_manager = new TIGON_Addon_Forms_Manager($this->api_client);
         $this->background_processor = new TIGON_Background_Processor($this->vehicle_importer);
@@ -2212,6 +3108,20 @@ class TIGON_DMS_Bridge {
     }
     
     /**
+     * Get testimonials manager
+     */
+    public function get_testimonials_manager() {
+        return $this->testimonials_manager;
+    }
+    
+    /**
+     * Get category mapping manager
+     */
+    public function get_category_mapping_manager() {
+        return $this->category_mapping_manager;
+    }
+    
+    /**
      * Plugin activation
      */
     public static function activate() {
@@ -2268,6 +3178,9 @@ function tigon_dms_bridge_check_woocommerce() {
     return true;
 }
 
+// Global plugin instance
+global $tigon_dms_bridge;
+
 // Initialize the plugin
 function tigon_dms_bridge_init() {
     if (!tigon_dms_bridge_check_woocommerce()) {
@@ -2275,6 +3188,7 @@ function tigon_dms_bridge_init() {
     }
     
     // Initialize the plugin
+    global $tigon_dms_bridge;
     $tigon_dms_bridge = new TIGON_DMS_Bridge();
     $tigon_dms_bridge->init();
 }
