@@ -1,6 +1,6 @@
-=== Chimera DMS Bridge ===
+=== TIGON DMS Bridge ===
 Contributors: yourname
-Tags: woocommerce, vehicles, inventory, dms, import
+Tags: woocommerce, vehicles, inventory, dms, import, tigon
 Requires at least: 6.0
 Tested up to: 6.4
 Requires PHP: 8.0
@@ -8,11 +8,11 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-WordPress plugin that integrates Chimera vehicle import functionality with DMS Bridge API for dynamic location-aware inventory management.
+Complete WordPress plugin that integrates vehicle inventory management with DMS Bridge API for dynamic location-aware inventory management and add-on forms.
 
 == Description ==
 
-Chimera DMS Bridge is a powerful WordPress plugin that seamlessly integrates with the DMS Bridge API to provide comprehensive vehicle inventory management for WooCommerce stores. 
+TIGON DMS Bridge is a powerful, lightweight WordPress plugin that seamlessly integrates with the DMS Bridge API to provide comprehensive vehicle inventory management for WooCommerce stores. Perfect for golf cart dealerships, vehicle rental companies, and multi-location automotive businesses.
 
 **Key Features:**
 
@@ -25,6 +25,7 @@ Chimera DMS Bridge is a powerful WordPress plugin that seamlessly integrates wit
 * **Error Handling & Recovery** - Robust error handling with detailed logging and crash resistance
 * **Progress Tracking** - Real-time progress tracking for import operations
 * **Lightweight Operation** - Optimized to minimize database calls and memory usage
+* **Single File Plugin** - All functionality contained in one file for easy installation and management
 
 **Perfect For:**
 
@@ -42,15 +43,16 @@ Chimera DMS Bridge is a powerful WordPress plugin that seamlessly integrates wit
 * Background job processing
 * RESTful API integration
 * Responsive admin interface
+* Single-file architecture
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/chimera-dms-bridge` directory, or install the plugin through the WordPress plugins screen directly.
+1. Upload the `tigon-dms-bridge.php` file to the `/wp-content/plugins/` directory, or install the plugin through the WordPress plugins screen directly.
 2. Activate the plugin through the 'Plugins' screen in WordPress
 3. Make sure WooCommerce is installed and activated
-4. Go to Chimera DMS > Settings to configure your DMS Bridge API credentials
+4. Go to TIGON DMS > Settings to configure your DMS Bridge API credentials
 5. Test your API connection
-6. Navigate to Chimera DMS > Import Vehicles to begin importing your inventory
+6. Navigate to TIGON DMS > Import Vehicles to begin importing your inventory
 
 == Configuration ==
 
@@ -95,7 +97,11 @@ The plugin includes comprehensive error handling and logging. Failed imports can
 
 = Can I customize the vehicle product display? =
 
-Yes! The plugin includes template files that can be overridden in your theme, and it integrates seamlessly with WooCommerce's existing customization options.
+Yes! The plugin integrates seamlessly with WooCommerce's existing customization options and includes built-in vehicle specifications display.
+
+= Why is this a single-file plugin? =
+
+The single-file architecture makes installation, management, and updates extremely simple while maintaining all the advanced functionality of a multi-file plugin.
 
 == Screenshots ==
 
@@ -118,11 +124,12 @@ Yes! The plugin includes template files that can be overridden in your theme, an
 * Comprehensive error handling and logging
 * WordPress 6.x and PHP 8+ compatibility
 * WooCommerce integration with automatic product creation/updates
+* Single-file plugin architecture for easy management
 
 == Upgrade Notice ==
 
 = 1.0.0 =
-Initial release of Chimera DMS Bridge - requires WooCommerce and DMS Bridge API access.
+Initial release of TIGON DMS Bridge - requires WooCommerce and DMS Bridge API access.
 
 == Support ==
 

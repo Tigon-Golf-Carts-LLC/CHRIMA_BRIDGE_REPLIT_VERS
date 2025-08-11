@@ -1,13 +1,13 @@
 <?php
 /**
- * Plugin Name: Chimera DMS Bridge
- * Plugin URI: https://example.com/chimera-dms-bridge
- * Description: WordPress plugin that integrates Chimera vehicle import functionality with DMS Bridge API for dynamic location-aware inventory management
+ * Plugin Name: TIGON DMS Bridge
+ * Plugin URI: https://example.com/tigon-dms-bridge
+ * Description: WordPress plugin that integrates Tigon vehicle import functionality with DMS Bridge API for dynamic location-aware inventory management
  * Version: 1.0.0
  * Author: Your Name
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: chimera-dms-bridge
+ * Text Domain: tigon-dms-bridge
  * Domain Path: /languages
  * Requires at least: 6.0
  * Tested up to: 6.4
@@ -22,10 +22,10 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('CHIMERA_DMS_BRIDGE_VERSION', '1.0.0');
-define('CHIMERA_DMS_BRIDGE_PLUGIN_DIR', plugin_dir_path(__FILE__));
-define('CHIMERA_DMS_BRIDGE_PLUGIN_URL', plugin_dir_url(__FILE__));
-define('CHIMERA_DMS_BRIDGE_PLUGIN_FILE', __FILE__);
+define('TIGON_DMS_BRIDGE_VERSION', '1.0.0');
+define('TIGON_DMS_BRIDGE_PLUGIN_DIR', plugin_dir_path(__FILE__));
+define('TIGON_DMS_BRIDGE_PLUGIN_URL', plugin_dir_url(__FILE__));
+define('TIGON_DMS_BRIDGE_PLUGIN_FILE', __FILE__);
 
 // Check if WooCommerce is active
 function chimera_dms_bridge_check_woocommerce() {

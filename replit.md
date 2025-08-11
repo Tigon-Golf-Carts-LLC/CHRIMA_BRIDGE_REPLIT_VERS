@@ -1,10 +1,11 @@
 # Overview
 
-Chimera DMS Bridge is a WordPress plugin designed to integrate vehicle inventory management with WooCommerce stores through the DMS Bridge API. The plugin enables automotive dealerships and vehicle rental companies to automatically sync their vehicle inventory from external DMS (Dealer Management System) sources into their WordPress/WooCommerce website. It provides real-time inventory updates, location-aware management for multi-location businesses, and comprehensive vehicle data import capabilities with background processing to handle large datasets efficiently.
+TIGON DMS Bridge is a comprehensive, single-file WordPress plugin designed to integrate vehicle inventory management with WooCommerce stores through the DMS Bridge API. The plugin enables automotive dealerships and vehicle rental companies to automatically sync their vehicle inventory from external DMS (Dealer Management System) sources into their WordPress/WooCommerce website. It provides real-time inventory updates, location-aware management for multi-location businesses, comprehensive vehicle data import capabilities with background processing, and dynamic add-on forms management - all contained within a single, lightweight plugin file for maximum portability and ease of installation.
 
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
+Plugin naming preference: TIGON-DMS-BRIDGE (all components consolidated into single file).
 
 # System Architecture
 

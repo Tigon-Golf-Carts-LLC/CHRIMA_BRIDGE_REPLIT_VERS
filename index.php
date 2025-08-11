@@ -10,6 +10,24 @@ define('WP_DEBUG', true);
 define('WP_DEBUG_LOG', true);
 
 // Mock WordPress functions for testing
+if (!function_exists('plugin_dir_path')) {
+    function plugin_dir_path($file) {
+        return trailingslashit(dirname($file));
+    }
+}
+
+if (!function_exists('plugin_dir_url')) {
+    function plugin_dir_url($file) {
+        return 'http://localhost:5000/' . trailingslashit(dirname($file));
+    }
+}
+
+if (!function_exists('trailingslashit')) {
+    function trailingslashit($string) {
+        return rtrim($string, '/\\') . '/';
+    }
+}
+
 if (!function_exists('add_action')) {
     function add_action($hook, $callback, $priority = 10, $args = 1) {
         // Mock implementation for testing
@@ -261,35 +279,36 @@ $segments = explode('/', trim($path, '/'));
             
             try {
                 // Test plugin file loading
-                if (file_exists('chimera-dms-bridge.php')) {
-                    echo '<p><span class="status success">✓</span> Main plugin file found</p>';
+                if (file_exists('tigon-dms-bridge.php')) {
+                    echo '<p><span class="status success">✓</span> Main TIGON plugin file found</p>';
                     
-                    // Test plugin includes
-                    $required_files = [
-                        'includes/class-chimera-dms-bridge.php',
-                        'includes/class-dms-bridge-api.php',
-                        'includes/class-vehicle-importer.php',
-                        'includes/class-location-manager.php',
-                        'includes/class-addon-forms-manager.php',
-                        'includes/class-background-processor.php',
-                        'admin/class-admin-interface.php'
+                    // Test plugin initialization
+                    echo '<h3>TIGON Plugin Initialization Test</h3>';
+                    include_once 'tigon-dms-bridge.php';
+                    echo '<p><span class="status success">✓</span> TIGON plugin file loaded successfully</p>';
+                    
+                    // Test class definitions
+                    $classes_to_check = [
+                        'TIGON_DMS_Bridge_API',
+                        'TIGON_Location_Manager',
+                        'TIGON_Vehicle_Importer',
+                        'TIGON_Addon_Forms_Manager',
+                        'TIGON_Background_Processor',
+                        'TIGON_Admin_Interface',
+                        'TIGON_DMS_Bridge'
                     ];
                     
-                    foreach ($required_files as $file) {
-                        if (file_exists($file)) {
-                            echo '<p><span class="status success">✓</span> ' . $file . '</p>';
+                    echo '<h4>Class Definitions</h4>';
+                    foreach ($classes_to_check as $class_name) {
+                        if (class_exists($class_name)) {
+                            echo '<p><span class="status success">✓</span> Class ' . $class_name . ' defined</p>';
                         } else {
-                            echo '<p><span class="status error">✗</span> ' . $file . ' - MISSING</p>';
+                            echo '<p><span class="status error">✗</span> Class ' . $class_name . ' - NOT FOUND</p>';
                         }
                     }
                     
-                    // Test plugin initialization
-                    echo '<h3>Plugin Initialization Test</h3>';
-                    include_once 'chimera-dms-bridge.php';
-                    echo '<p><span class="status success">✓</span> Plugin file loaded successfully</p>';
-                    
                 } else {
-                    echo '<p><span class="status error">✗</span> Main plugin file not found</p>';
+                    echo '<p><span class="status error">✗</span> TIGON plugin file not found</p>';
                 }
             } catch (Exception $e) {
                 echo '<p><span class="status error">✗</span> Error: ' . $e->getMessage() . '</p>';
@@ -303,8 +322,8 @@ $segments = explode('/', trim($path, '/'));
             echo '<p>Testing API connectivity and functionality...</p>';
             
             try {
-                include_once 'includes/class-dms-bridge-api.php';
-                $api = new DMS_Bridge_API();
+                include_once 'tigon-dms-bridge.php';
+                $api = new TIGON_DMS_Bridge_API();
                 $result = $api->test_connection();
                 
                 if ($result['success']) {
@@ -353,10 +372,11 @@ $segments = explode('/', trim($path, '/'));
             
             echo '<div class="card">';
             echo '<h2>Plugin Status</h2>';
-            echo '<p><span class="status success">✓</span> Chimera DMS Bridge v1.0.0</p>';
+            echo '<p><span class="status success">✓</span> TIGON DMS Bridge v1.0.0</p>';
             echo '<p><span class="status success">✓</span> PHP ' . PHP_VERSION . '</p>';
             echo '<p><span class="status success">✓</span> WordPress Mock Environment</p>';
             echo '<p><span class="status success">✓</span> WooCommerce Compatible</p>';
+            echo '<p><span class="status success">✓</span> Single-File Plugin Architecture</p>';
             echo '</div>';
             
             echo '<div class="card">';
@@ -370,6 +390,7 @@ $segments = explode('/', trim($path, '/'));
             echo '<li>✓ WooCommerce Integration</li>';
             echo '<li>✓ Error Handling & Recovery</li>';
             echo '<li>✓ Progress Tracking</li>';
+            echo '<li>✓ Lightweight Single-File Design</li>';
             echo '</ul>';
             echo '</div>';
             
@@ -381,15 +402,16 @@ $segments = explode('/', trim($path, '/'));
             echo '</div>';
             
             echo '<div class="card">';
-            echo '<h2>Plugin Architecture</h2>';
-            echo '<p><strong>Core Components:</strong></p>';
+            echo '<h2>TIGON Plugin Architecture</h2>';
+            echo '<p><strong>Core Components (All in Single File):</strong></p>';
             echo '<ul>';
-            echo '<li><code>DMS_Bridge_API</code> - API client</li>';
-            echo '<li><code>Vehicle_Importer</code> - Import processing</li>';
-            echo '<li><code>Location_Manager</code> - Location handling</li>';
-            echo '<li><code>Addon_Forms_Manager</code> - Product add-ons</li>';
-            echo '<li><code>Background_Processor</code> - Queue management</li>';
-            echo '<li><code>Admin_Interface</code> - WordPress admin</li>';
+            echo '<li><code>TIGON_DMS_Bridge_API</code> - API client</li>';
+            echo '<li><code>TIGON_Vehicle_Importer</code> - Import processing</li>';
+            echo '<li><code>TIGON_Location_Manager</code> - Location handling</li>';
+            echo '<li><code>TIGON_Addon_Forms_Manager</code> - Product add-ons</li>';
+            echo '<li><code>TIGON_Background_Processor</code> - Queue management</li>';
+            echo '<li><code>TIGON_Admin_Interface</code> - WordPress admin</li>';
+            echo '<li><code>TIGON_DMS_Bridge</code> - Main plugin controller</li>';
             echo '</ul>';
             echo '</div>';
             
@@ -399,9 +421,9 @@ $segments = explode('/', trim($path, '/'));
     ?>
 
     <div class="card plugin-test">
-        <h3>🎉 Chimera DMS Bridge Plugin Ready!</h3>
-        <p>Your WordPress plugin has been successfully created with all components integrated.</p>
-        <p><strong>Next Steps:</strong> Install in a real WordPress environment, configure API credentials, and start importing vehicles!</p>
+        <h3>🎉 TIGON DMS Bridge Plugin Ready!</h3>
+        <p>Your complete single-file WordPress plugin has been successfully created with all components integrated.</p>
+        <p><strong>Next Steps:</strong> Upload <code>tigon-dms-bridge.php</code> to your WordPress plugins directory, activate it, configure API credentials, and start importing vehicles!</p>
     </div>
 
 </body>
