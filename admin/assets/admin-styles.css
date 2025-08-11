@@ -1,0 +1,307 @@
+/* Chimera DMS Bridge Admin Styles */
+
+.chimera-dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.chimera-card {
+    background: #fff;
+    border: 1px solid #ccd0d4;
+    border-radius: 4px;
+    padding: 20px;
+    box-shadow: 0 1px 1px rgba(0,0,0,.04);
+}
+
+.chimera-card h2 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* Connection Status */
+.connection-status {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.status-indicator {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 8px;
+}
+
+.connection-status.connected .status-indicator {
+    background-color: #46b450;
+}
+
+.connection-status.disconnected .status-indicator {
+    background-color: #dc3232;
+}
+
+.status-text {
+    font-weight: 600;
+}
+
+/* Statistics Grid */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 15px;
+}
+
+.stat-item {
+    text-align: center;
+    padding: 15px;
+    background: #f6f7f7;
+    border-radius: 4px;
+}
+
+.stat-number {
+    display: block;
+    font-size: 24px;
+    font-weight: 600;
+    color: #23282d;
+    margin-bottom: 5px;
+}
+
+.stat-label {
+    display: block;
+    font-size: 12px;
+    color: #646970;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Quick Actions */
+.quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.quick-actions .button-large {
+    padding: 8px 16px;
+    height: auto;
+    line-height: 1.4;
+}
+
+/* Progress Bars */
+.progress-bar-wrapper {
+    position: relative;
+    margin-bottom: 10px;
+}
+
+.progress-bar {
+    width: 100%;
+    height: 20px;
+    background: #f0f0f1;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00a32a 0%, #46b450 100%);
+    transition: width 0.3s ease;
+    border-radius: 10px;
+}
+
+.progress-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+/* Status Badges */
+.status-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-badge.status-completed {
+    background: #d4f4dd;
+    color: #00a32a;
+}
+
+.status-badge.status-processing {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.status-badge.status-failed {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.status-badge.status-started {
+    background: #cce5ff;
+    color: #004085;
+}
+
+/* Form Styling */
+.chimera-test-connection {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #ddd;
+}
+
+#connection-result {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 4px;
+    display: none;
+}
+
+#connection-result.success {
+    background: #d4f4dd;
+    border: 1px solid #00a32a;
+    color: #00a32a;
+}
+
+#connection-result.error {
+    background: #f8d7da;
+    border: 1px solid #dc3232;
+    color: #721c24;
+}
+
+/* Import Controls */
+.chimera-card fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+.chimera-card fieldset label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: normal;
+}
+
+.chimera-card input[type="radio"] {
+    margin-right: 8px;
+}
+
+/* Vehicle Add-ons */
+.chimera-vehicle-addons {
+    margin: 20px 0;
+    padding: 20px;
+    background: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.chimera-addon-field {
+    margin-bottom: 15px;
+}
+
+.chimera-addon-field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.chimera-addon-field input,
+.chimera-addon-field select,
+.chimera-addon-field textarea {
+    width: 100%;
+    max-width: 300px;
+}
+
+.chimera-addon-field .addon-description {
+    font-size: 13px;
+    color: #666;
+    margin-top: 5px;
+    font-style: italic;
+}
+
+.price {
+    color: #46b450;
+    font-weight: 600;
+}
+
+/* Responsive Design */
+@media (max-width: 782px) {
+    .chimera-dashboard {
+        grid-template-columns: 1fr;
+    }
+    
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .quick-actions {
+        flex-direction: column;
+    }
+    
+    .quick-actions .button-large {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Spinner Override */
+.spinner.is-active {
+    visibility: visible;
+    margin-left: 10px;
+}
+
+/* Table Improvements */
+.wp-list-table th,
+.wp-list-table td {
+    vertical-align: middle;
+}
+
+.wp-list-table code {
+    background: #f1f1f1;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+
+/* Import Progress Specific */
+#import-progress,
+#import-results {
+    grid-column: 1 / -1;
+}
+
+#progress-container {
+    max-width: 600px;
+}
+
+#progress-message {
+    margin-top: 10px;
+    font-weight: 600;
+    color: #23282d;
+}
+
+#progress-details {
+    margin-top: 5px;
+    font-size: 13px;
+    color: #646970;
+}
+
+#results-container .notice {
+    margin: 0;
+}
